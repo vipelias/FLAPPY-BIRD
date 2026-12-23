@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ELIAS BIRD</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+h1 {
+  color: #ffe45c;
+  text-shadow: 0 0 15px orange;
+}
+
+#game {
+  display: block;
+  width: min(95vw, 400px);
+  height: auto;
+  margin: 15px auto;
+  border: 4px solid white;
+  border-radius: 12px;
+  background: skyblue;
+  touch-action: manipulation;
+}
+
+button {
+  padding: 13px 28px;
+  background: #ffca28;
+  border: 0;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🐦 ELIAS BIRD</h1>
+<p>¡Toca la pantalla para volar!</p>
+
+<canvas id="game" width="400" height="600"></canvas>
+
+<button id="start">JUGAR</button>
+<p>Récord: <span id="record">0</span></p>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const birdImage = new Image();
+birdImage.src = "";
+
+let bird, pipes, score, playing, gameOver;
+let frame = 0;
+let record = Number(localStorage.getItem("eliasRecord") || 0);
+
+document.getElementById("record").textContent = record;
+
+function reset() {
+  bird = { x: 85, y: 280, velocity: 0 };
+  pipes = [];
+  score = 0;
+  frame = 0;
+  playing = true;
+  gameOver = false;
+  document.getElementById("start").textContent = "REINICIAR";
+}
+
+function flap() {
+  if (!playing) {
+    reset();
+    return;
+  }
+  bird.velocity = -7;
+}
+
+document.getElementById("start").onclick = reset;
+canvas.addEventListener("pointerdown", flap);
+
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" || e.code === "ArrowUp") {
+    e.preventDefault();
+    flap();
+  }
+});
+
+function drawBird() {
+  ctx.save();
+  ctx.translate(bird.x, bird.y);
+  ctx.rotate(Math.min(Math.PI / 4, bird.velocity * 0.06));
+
+  if (birdImage.complete && birdImage.naturalWidth > 0) {
+    ctx.drawImage(birdImage, -22, -22, 44, 44);
+  } else {
+    ctx.fillStyle = "#ffeb3b";
+    ctx.beginPath();
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawPipe(pipe) {
+  ctx.fillStyle = "#18b82c";
+  ctx.fillRect(pipe.x, 0, 55, pipe.top);
+  ctx.fillRect(pipe.x - 5, pipe.top - 20, 65, 20);
+
+  ctx.fillRect(pipe.x, pipe.bottom, 55, 600 - pipe.bottom);
+  ctx.fillRect(pipe.x - 5, pipe.bottom, 65, 20);
+}
+
+function endGame() {
+  playing = false;
+  gameOver = true;
+
+  if (score > record) {
+    record = score;
+    localStorage.setItem("eliasRecord", record);
+    document.getElementById("record").textContent = record;
+  }
+}
+
+function update() {
+  if (playing) {
+    frame++;
+
+    bird.velocity += 0.38;
+    bird.y += bird.velocity;
+
+    if (frame % 95 === 0) {
+      const gap = 160;
+      const top = 70 + Math.random() * 250;
+      pipes.push({
+        x: 410,
+        top,
+        bottom: top + gap,
+        passed: false
+      });
+    }
+
+    for (const pipe of pipes) {
+      pipe.x -= 2.5;
+
+      if (!pipe.passed && pipe.x + 55 < bird.x) {
+        score++;
+        pipe.passed = true;
+      }
+
+      if (
+        bird.x + 15 > pipe.x &&
+        bird.x - 15 < pipe.x + 55 &&
+        (bird.y - 15 < pipe.top || bird.y + 15 > pipe.bottom)
+      ) endGame();
+    }
+
+    pipes = pipes.filter(p => p.x > -70);
+
+    if (bird.y > 580 || bird.y < 0) endGame();
+  }
+}
+
+function draw() {
+  ctx.fillStyle = "#73d7ff";
+  ctx.fillRect(0, 0, 400, 600);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.globalAlpha = 0.7;
+  ctx.beginPath();
+  ctx.arc(70, 100, 25, 0, 7);
+  ctx.arc(95, 100, 35, 0, 7);
+  ctx.arc(125, 100, 23, 0, 7);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  pipes.forEach(drawPipe);
+  if (bird) drawBird();
+
+  ctx.fillStyle = "white";
+  ctx.font = "bold 35px Arial";
+  ctx.fillText(score, 190, 55);
+
+  if (!playing) {
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillRect(30, 230, 340, 110);
+    ctx.fillStyle = "white";
+    ctx.font = "bold 30px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(gameOver ? "¡GAME OVER!" : "ELIAS BIRD", 200, 275);
+    ctx.font = "18px Arial";
+    ctx.fillText("Pulsa JUGAR para comenzar", 200, 310);
+    ctx.textAlign = "left";
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+bird = { x: 85, y: 280, velocity: 0 };
+pipes = [];
+score = 0;
+playing = false;
+gameOver = false;
+loop();
+</script>
+
+</body>
+</html>
